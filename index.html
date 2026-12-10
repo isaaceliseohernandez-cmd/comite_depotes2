@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Torneo de Fútbol</title>
+<meta name="claude:search" content="Tabla de posiciones y resultados de un torneo de fútbol. Cualquiera puede ver la clasificación y los partidos; un administrador con usuario y contraseña puede agregar equipos, partidos y marcadores. Parecido a una liga o campeonato amateur.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1a2420;--mut:#66746c;--ac:#1f8a4c;--ln:#dfe5e0;--bad:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121815;--card:#1b241f;--tx:#e8efe9;--mut:#93a39a;--ac:#3fb872;--ln:#2d3a33;--bad:#e5695c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121815;--card:#1b241f;--tx:#e8efe9;--mut:#93a39a;--ac:#3fb872;--ln:#2d3a33;--bad:#e5695c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:18px 0 8px}
+.tabs{display:flex;gap:6px;margin:8px 0 14px;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--ln);background:var(--card);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+button.del{color:var(--bad);padding:4px 8px}
+input,select{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:7px 9px;min-width:0}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--ln);white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td.t{text-align:left;font-weight:600}
+tr:first-child td{}
+.pos{color:var(--mut);width:28px}
+.q td.pos{box-shadow:inset 3px 0 var(--ac)}
+.m{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln)}
+.m:last-child{border:0}
+.m .h{text-align:right}.sc{font-weight:700;font-size:17px;min-width:64px;text-align:center}
+.sc input{width:42px;text-align:center;padding:5px}
+.rd{color:var(--mut);font-size:12px;margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--bad);margin:6px 0;min-height:1em}
+.mut{color:var(--mut)}
+.pill{display:inline-block;background:var(--ac);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}
+</style></head>
+<body><main>
+<header><h1 id="ttl">Torneo de Fútbol</h1><div id="auth"></div></header>
+<div class="tabs" id="tabs"></div>
+<div id="view"><p class="mut">Cargando…</p></div>
+</main>
+<script>
+const DEF_HASH="bf6b5bdb74c79ece9fc0ad0ac9fb0359f9555d4f35a83b2e6ec69ae99e09603d"; // admin / admin123
+let PUB=null, draft=false, S={name:"Torneo de Fútbol",teams:[],matches:[],auth:null}, admin=false, tab="pos", ref=null, loaded=false, showLogin=false, msg="";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const played=m=>Number.isInteger(m.hg)&&Number.isInteger(m.ag);
+
+function standings(){
+  const t={};S.teams.forEach(n=>t[n]={n,pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0});
+  S.matches.filter(played).forEach(m=>{
+    const a=t[m.home],b=t[m.away]; if(!a||!b)return;
+    a.pj++;b.pj++;a.gf+=m.hg;a.gc+=m.ag;b.gf+=m.ag;b.gc+=m.hg;
+    if(m.hg>m.ag){a.g++;b.p++;a.pts+=3}else if(m.hg<m.ag){b.g++;a.p++;b.pts+=3}else{a.e++;b.e++;a.pts++;b.pts++}
+  });
+  return Object.values(t).sort((x,y)=>y.pts-x.pts||(y.gf-y.gc)-(x.gf-x.gc)||y.gf-x.gf||x.n.localeCompare(y.n));
+}
+async function save(){
+  try{localStorage.setItem("torneo-borrador",JSON.stringify(S));draft=true}catch(e){msg="No se pudo guardar en este navegador.";render()}
+}
+function render(){
+  $("ttl").textContent=S.name;
+  $("auth").innerHTML=admin?'<span class="pill">Administrador</span> <button id="out">Salir</button>':'<button id="in">Administrador</button>';
+  if($("out"))$("out").onclick=()=>{admin=false;if(PUB)load(JSON.parse(PUB));if(tab==="eq")tab="pos";render()};
+  if($("in"))$("in").onclick=()=>{showLogin=!showLogin;render()};
+  const tabs=[["pos","Posiciones"],["res","Resultados"]];if(admin)tabs.push(["eq","Administrar"]);
+  $("tabs").innerHTML=tabs.map(([k,l])=>`<button data-t="${k}" class="${tab===k?"on":""}">${l}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  let h="";
+  if(showLogin&&!admin)h=`<div class="card"><div class="row"><input id="u" placeholder="Usuario" autocomplete="username"><input id="p" type="password" placeholder="Contraseña" autocomplete="current-password"><button class="pri" id="go">Entrar</button></div><div class="msg" id="lm"></div></div>`;
+  if(!loaded)h+='<p class="mut">Cargando…</p>';
+  else if(tab==="pos")h+=viewPos();else if(tab==="res")h+=viewRes();else h+=viewAdm();
+  if(msg)h+=`<div class="msg">${esc(msg)}</div>`;
+  $("view").innerHTML=h;bind();
+}
+function viewPos(){
+  if(!S.teams.length)return '<div class="card mut">Todavía no hay equipos. Inicia sesión como administrador para agregarlos.</div>';
+  const r=standings().map((x,i)=>`<tr class="${i<2?"q":""}"><td class="pos">${i+1}</td><td class="t">${esc(x.n)}</td><td>${x.pj}</td><td>${x.g}</td><td>${x.e}</td><td>${x.p}</td><td>${x.gf}</td><td>${x.gc}</td><td>${x.gf-x.gc}</td><td><b>${x.pts}</b></td></tr>`).join("");
+  return `<div class="card scroll"><table><tr><th>#</th><th style="text-align:left">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr>${r}</table></div><p class="mut">Victoria 3 pts, empate 1. Desempate: diferencia de goles y goles a favor.</p>`;
+}
+function viewRes(){
+  if(!S.matches.length)return '<div class="card mut">Aún no hay partidos cargados.</div>';
+  const rounds=[...new Set(S.matches.map(m=>m.round||"Sin fecha"))];
+  return rounds.map(r=>`<div class="rd">${esc(r)}</div><div class="card">`+S.matches.filter(m=>(m.round||"Sin fecha")===r).map(m=>{
+    const sc=admin?`<span class="sc"><input data-s="${m.id}" data-k="hg" type="number" min="0" value="${played(m)?m.hg:""}"> - <input data-s="${m.id}" data-k="ag" type="number" min="0" value="${played(m)?m.ag:""}"></span>`
+      :`<span class="sc">${played(m)?m.hg+" - "+m.ag:"vs"}</span>`;
+    return `<div class="m"><span class="h">${esc(m.home)}</span>${sc}<span>${esc(m.away)}</span>${admin?`<button class="del" data-d="${m.id}">✕</button>`:"<span></span>"}</div>`}).join("")+`</div>`).join("");
+}
+function viewAdm(){
+  const opts=S.teams.map(t=>`<option>${esc(t)}</option>`).join("");
+  return `<div class="card"><h2 style="margin-top:0">Nombre del torneo</h2><div class="row"><input id="nm" value="${esc(S.name)}"><button id="svn">Guardar</button></div></div>
+  <div class="card"><h2 style="margin-top:0">Equipos</h2><div class="row"><input id="nt" placeholder="Nuevo equipo"><button class="pri" id="at">Agregar</button></div>
+  <div style="margin-top:8px">${S.teams.map(t=>`<div class="row" style="justify-content:space-between;padding:4px 0">${esc(t)}<button class="del" data-rt="${esc(t)}">Quitar</button></div>`).join("")||'<span class="mut">Sin equipos</span>'}</div></div>
+  <div class="card"><h2 style="margin-top:0">Nuevo partido</h2><div class="row"><input id="rn" placeholder="Fecha / jornada (ej. Jornada 1)" style="flex:1 1 200px"><select id="hm">${opts}</select><span>vs</span><select id="aw">${opts}</select><button class="pri" id="am">Agregar</button></div></div>
+  <div class="card"><h2 style="margin-top:0">Publicar cambios</h2><p class="mut" style="margin-top:0">Tus cambios solo se ven en este navegador. Para que los vea todo el mundo: descarga el archivo y súbelo a tu hosting reemplazando <b>datos-torneo.json</b>.</p><div class="row"><button class="pri" id="ex">Descargar datos-torneo.json</button><button id="dr">Descartar cambios</button></div></div>
+  <div class="card"><h2 style="margin-top:0">Cambiar credenciales</h2><div class="row"><input id="nu" placeholder="Usuario nuevo"><input id="np" type="password" placeholder="Contraseña nueva"><button id="cc">Actualizar</button></div></div>`;
+}
+function bind(){
+  const q=s=>document.querySelector(s);
+  if(q("#go"))q("#go").onclick=async()=>{
+    const u=q("#u").value.trim(),p=q("#p").value,h=await sha(u+":"+p);
+    const a=S.auth||{user:"admin",hash:DEF_HASH};
+    if(u===a.user&&h===a.hash){admin=true;showLogin=false;msg="";try{const r=localStorage.getItem("torneo-borrador");if(r){load(JSON.parse(r));draft=true}}catch(e){}render()}else q("#lm").textContent="Usuario o contraseña incorrectos."};
+  document.querySelectorAll("[data-s]").forEach(i=>i.onchange=()=>{
+    const m=S.matches.find(x=>x.id===i.dataset.s);const v=i.value===""?null:Math.max(0,parseInt(i.value,10));
+    m[i.dataset.k]=Number.isNaN(v)?null:v;save().then(()=>render())});
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(!confirm0())return;S.matches=S.matches.filter(x=>x.id!==b.dataset.d);save();render()});
+  document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{const t=b.dataset.rt;S.teams=S.teams.filter(x=>x!==t);S.matches=S.matches.filter(m=>m.home!==t&&m.away!==t);save();render()});
+  if(q("#svn"))q("#svn").onclick=()=>{S.name=q("#nm").value.trim()||S.name;save();render()};
+  if(q("#at"))q("#at").onclick=()=>{const n=q("#nt").value.trim();if(!n)return;if(S.teams.includes(n)){msg="Ese equipo ya existe.";return render()}msg="";S.teams.push(n);save();render()};
+  if(q("#am"))q("#am").onclick=()=>{const h=q("#hm").value,a=q("#aw").value;if(!h||!a||h===a){msg="Elige dos equipos distintos.";return render()}msg="";
+    S.matches.push({id:"m"+Date.now().toString(36),round:q("#rn").value.trim(),home:h,away:a,hg:null,ag:null});save();render()};
+  if(q("#ex"))q("#ex").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));a.download="datos-torneo.json";a.click()};
+  if(q("#dr"))q("#dr").onclick=()=>{try{localStorage.removeItem("torneo-borrador")}catch(e){}draft=false;if(PUB)load(JSON.parse(PUB));msg="Se restauró la versión publicada.";render()};
+  if(q("#cc"))q("#cc").onclick=async()=>{const u=q("#nu").value.trim(),p=q("#np").value;if(!u||p.length<6){msg="Usuario obligatorio y contraseña de al menos 6 caracteres.";return render()}
+    S.auth={user:u,hash:await sha(u+":"+p)};msg="Credenciales actualizadas.";save();render()};
+}
+function confirm0(){return true} // los diálogos nativos no funcionan en páginas publicadas
+function load(d){S={name:d.name||"Torneo de Fútbol",teams:[...(d.teams||[])],matches:(d.matches||[]).map(m=>({...m})),auth:d.auth||null}}
+fetch("datos-torneo.json?v="+Date.now()).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{PUB=t;load(JSON.parse(t))})
+ .catch(()=>{msg="No se pudo leer datos-torneo.json. Sube ambos archivos a la misma carpeta de tu hosting (no funciona abriendo el archivo directo desde el disco)."})
+ .finally(()=>{loaded=true;render()});
+</script></body></html>

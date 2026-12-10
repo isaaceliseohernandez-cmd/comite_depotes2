@@ -1,0 +1,22 @@
+TORNEO DE FUTBOL - INSTRUCCIONES
+
+ARCHIVOS
+  index.html          La pagina (tabla de posiciones y resultados)
+  datos-torneo.json   Los datos del torneo (equipos, partidos, marcadores)
+
+PARA PUBLICARLO
+1. Sube AMBOS archivos a la misma carpeta de tu hosting (por ejemplo /torneo/).
+2. Abre https://tusitio.com/torneo/ y listo.
+3. Para insertarlo dentro de otra pagina de tu web:
+   <iframe src="https://tusitio.com/torneo/" width="100%" height="700" style="border:0"></iframe>
+
+PARA ACTUALIZAR MARCADORES
+1. Abre la pagina y pulsa "Administrador" (usuario: admin / contrasena: admin123).
+2. Edita marcadores, equipos o partidos en las pestanas Resultados y Administrar.
+3. En Administrar pulsa "Descargar datos-torneo.json".
+4. Sube ese archivo a tu hosting reemplazando el anterior. Los visitantes ya veran los cambios.
+
+NOTAS
+- Cambia la contrasena en Administrar > Cambiar credenciales (y vuelve a descargar y subir el JSON).
+- El login es solo una puerta visual: los visitantes no pueden cambiar los datos publicados, porque solo cambia lo que tu subes.
+- Si abres index.html con doble clic desde tu computador, el navegador bloquea la lectura del JSON; funciona una vez subido al hosting (o con un servidor local).

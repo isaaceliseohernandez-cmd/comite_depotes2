@@ -1,0 +1,52 @@
+{
+  "auth": null,
+  "matches": [
+    {
+      "ag": 1,
+      "away": "Tigres",
+      "hg": 2,
+      "home": "Águilas",
+      "id": "m1",
+      "round": "Jornada 1"
+    },
+    {
+      "ag": 0,
+      "away": "Leones",
+      "hg": 0,
+      "home": "Halcones",
+      "id": "m2",
+      "round": "Jornada 1"
+    },
+    {
+      "ag": 1,
+      "away": "Halcones",
+      "hg": 3,
+      "home": "Águilas",
+      "id": "m3",
+      "round": "Jornada 2"
+    },
+    {
+      "ag": 1,
+      "away": "Tigres",
+      "hg": 1,
+      "home": "Leones",
+      "id": "m4",
+      "round": "Jornada 2"
+    },
+    {
+      "ag": 0,
+      "away": "Halcones",
+      "hg": 5,
+      "home": "Leones",
+      "id": "mmxi0dbyp",
+      "round": "jornada 3"
+    }
+  ],
+  "name": "Torneo de Fútbol",
+  "teams": [
+    "Águilas",
+    "Tigres",
+    "Halcones",
+    "Leones"
+  ]
+}
